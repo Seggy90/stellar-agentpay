@@ -1,0 +1,81 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Stellar AgentPay</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;padding:24px;max-width:1090px;background:#f4f6f1;color:#102122;font:16px Arial}header,.line{display:flex;align-items:center;justify-content:space-between;gap:12px}header{font-size:23px;letter-spacing:-1px;margin-bottom:35px}img{vertical-align:middle;margin-right:10px}small,label{font-size:12px;font-weight:bold;letter-spacing:1.3px;text-transform:uppercase}header small{color:#16705f}h1{letter-spacing:-2px;font-size:40px;margin:0 0 8px}p{color:#546362;margin:0 0 24px;line-height:1.5}.grid{display:grid;grid-template-columns:1.4fr 1fr;gap:18px}section,aside{border-radius:20px;padding:28px;background:white;border:1px solid #dee5dc}aside{background:#102122;color:white;position:relative;overflow:hidden}aside:before{content:'';position:absolute;right:-75px;top:-120px;width:200px;height:200px;border-radius:100%;box-shadow:0 0 0 18px #244342,0 0 0 36px #1c3736,0 0 0 54px #152e2d}select,input,button{font:inherit;padding:14px;width:100%;border:1px solid #ced8d1;background:white;border-radius:10px;margin:9px 0 16px;color:inherit}button{background:#bafa64;border:none;font-weight:bold;cursor:pointer;margin:3px 0}button:disabled{opacity:.6}strong{display:block;font-size:43px;margin:28px 0 14px;letter-spacing:-2px}progress{width:100%;accent-color:#bbff66;height:11px;margin-bottom:25px}aside p{color:#bee2d7;font:14px monospace;margin:13px 0}h2{font-size:21px;margin:26px 0 14px}article{border-top:1px solid #ced8d1;padding:16px 0}article p{margin:7px 0;font-size:14px}a{color:#076856}#note{margin:12px 0 0;font-size:14px}.paid{color:#097053}.blocked{color:#a44e12}@media(max-width:720px){.grid{grid-template-columns:1fr}body{padding:15px}header{font-size:18px}h1{font-size:32px}section,aside{padding:18px}}
+</style>
+<header><b><img src="logo.svg" width="40">Stellar AgentPay</b><small>● Stellar Testnet</small></header>
+<h1>Data purchasing agent</h1><p>Choose a report. The agent compares two demo quotes and pays the approved vendor within your limits.</p>
+<div class="grid"><section><label for="task">Report &amp; quotes in XLM</label><select id="task"><option value="pulse">Ledger pulse · 0.35 / 0.55</option><option value="archive">10-ledger summary · 0.80 / 0.95</option><option value="premium">Premium feed · 1.50 / 1.80</option></select>
+<label for="cap">Purchase limit in XLM · max 1.00</label><input type="number" id="cap" step=".01" value="0.50" min=".01" max="1"><button disabled id="run">Run agent →</button><p id="note" role="status">Connecting to Horizon…</p></section>
+<aside><small>Budget left</small><strong id="left">—</strong><progress id="bar" max="500"></progress><div>5.00 XLM total · fees excluded</div><p id="account"></p><p id="vendor"></p><p id="balance"></p></aside></div>
+<h2>Decision history</h2><div id="history">No orders yet.</div>
+<p><a href="Demo.mp4">Watch demo</a> · Disposable test wallet. Reloading resets this session.</p>
+<script src="stellar-sdk.min.js"></script><script type="module">
+import {decide} from './policy.js'
+const {Account,Asset,Keypair,Memo,Networks,Operation,TransactionBuilder}=StellarSdk
+const key=Keypair.random(),address=key.publicKey(),vendor="GB7N6GRWADNQLU3SOH3YVS2RLB2QJZZCMPWGZQ5RU76YHMK4MCNH7AKR",rows=[]
+let balance='0', sequence
+
+const el=id=>document.getElementById(id),short=s=>s.slice(0,6)+'…'+s.slice(-6),money=n=>(n/100).toFixed(2)+' XLM'
+const horizon='https://horizon-testnet.stellar.org'
+export async function request(url,options={}){
+ const res=await fetch(url,{signal:AbortSignal.timeout(30000),...options})
+ const data=await res.json()
+ if(!res.ok) throw Error(JSON.stringify(data.extras?.result_codes||data.detail||res.status))
+ return data
+}
+export async function pay(w,destination,cents,id,record){
+ const tx=new TransactionBuilder(new Account(w.address,w.sequence),{fee:'1000',networkPassphrase:Networks.TESTNET})
+ .addOperation(Operation.payment({destination,asset:Asset.native(),amount:(cents/100).toFixed(2)}))
+ .addMemo(Memo.text(id)).setTimeout(120).build()
+ tx.sign(w.key)
+ const hash=tx.hash().toString('hex')
+ record(hash)
+ const result=await request(horizon+'/transactions',{method:'POST',body:new URLSearchParams({tx:tx.toXDR()})})
+ if(!result.successful||result.hash!==hash)throw Error('Check transaction status')
+ return result.ledger
+}
+
+async function api(path,opts){
+ if(path==='/state')return {address,balance,vendor,rows}
+ const {task,cap,id}=JSON.parse(opts.body)
+ const r={...decide(task,cap,rows),id,status:'Blocked'}
+ if(r.reason){rows.unshift(r);return r}
+ if(!sequence){
+ el('note').textContent='Funding a disposable wallet via Friendbot…'
+ await request('https://friendbot.stellar.org/?addr='+address)
+ }
+ const data=await request(horizon+'/accounts/'+address)
+ sequence=data.sequence
+ balance=data.balances.find(b=>b.asset_type==='native').balance
+ el('note').textContent='Waiting for Stellar Testnet confirmation…'
+ r.ledger=await pay({key,address,sequence},vendor,r.price,id,hash=>{
+ Object.assign(r,{hash,status:'Pending'});rows.unshift(r)
+ })
+ r.status='Paid'
+ balance=(Number(balance)-r.price/100-0.00001).toFixed(7)
+ try{
+ const data=await request(horizon+'/ledgers?order=desc&limit='+(task==='archive'?10:1))
+ const records=data._embedded.records
+ r.report=records.reduce((s,l)=>s+Number(l.successful_transaction_count),0)+' successful transactions across '+records.length+' ledger(s) ending at #'+Number(records[0].sequence)
+ }catch{r.report='Feed unavailable. Payment settled.'}
+ return r
+}
+async function refresh(){
+ const d=await api('/state'),left=500-d.rows.reduce((a,r)=>a+(r.status==='Blocked'?0:r.price),0)
+ el('bar').value=left;el('left').textContent=money(left)
+ el('account').textContent='Agent    '+short(d.address);el('vendor').textContent='Vendor   '+short(d.vendor);el('balance').textContent='Wallet   '+d.balance+' XLM'
+ if(d.rows.length)el('history').innerHTML=d.rows.map(r=>'<article><div class="line"><b>'+r.task.toUpperCase()+' · '+money(r.price)+'</b><b class="'+r.status.toLowerCase()+'">'+r.status+'</b></div><p>Limit '+money(r.cap)+' · '+(r.reason||r.report||'Verify status before retrying')+'</p>'+(r.hash?'<a target="_blank" rel="noopener" href="https://horizon-testnet.stellar.org/transactions/'+r.hash+'">View Stellar receipt ↗ '+short(r.hash)+'</a>':'')+'</article>').join('')
+}
+async function start(order){
+ el('run').disabled=true
+ try{
+ if(order){el('note').textContent='Checking policy and awaiting settlement…'
+ const r=await api('/run',{method:'POST',headers:{'X-Agent':'demo'},body:JSON.stringify({task:el('task').value,cap:Math.round(el('cap').value*100),id:crypto.randomUUID().replaceAll('-','').slice(0,16)})})
+ el('note').textContent=r.reason?'Blocked before signing. No funds moved.':'Confirmed on ledger #'+r.ledger
+ }else el('note').textContent='First eligible order funds a test wallet via Friendbot.'
+ await refresh()
+ }catch(e){el('note').textContent=e.message+' · Check history before retrying.';await refresh().catch(()=>{})}
+ finally{el('run').disabled=rows.some(r=>r.status==='Pending')}
+}
+el('run').onclick=()=>{if(el('cap').reportValidity())start(true)};start(false)
+</script></html>

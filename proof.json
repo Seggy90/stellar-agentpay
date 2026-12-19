@@ -1,0 +1,48 @@
+{
+  "_links": {
+    "self": {
+      "href": "https://horizon-testnet.stellar.org/transactions/eaccc8f22ec2e31023fab0d639344733835c23477ea7d24ca460900be1b0f3a5/operations?cursor=\u0026limit=10\u0026order=asc"
+    },
+    "next": {
+      "href": "https://horizon-testnet.stellar.org/transactions/eaccc8f22ec2e31023fab0d639344733835c23477ea7d24ca460900be1b0f3a5/operations?cursor=27162107619315713\u0026limit=10\u0026order=asc"
+    },
+    "prev": {
+      "href": "https://horizon-testnet.stellar.org/transactions/eaccc8f22ec2e31023fab0d639344733835c23477ea7d24ca460900be1b0f3a5/operations?cursor=27162107619315713\u0026limit=10\u0026order=desc"
+    }
+  },
+  "_embedded": {
+    "records": [
+      {
+        "_links": {
+          "self": {
+            "href": "https://horizon-testnet.stellar.org/operations/27162107619315713"
+          },
+          "transaction": {
+            "href": "https://horizon-testnet.stellar.org/transactions/eaccc8f22ec2e31023fab0d639344733835c23477ea7d24ca460900be1b0f3a5"
+          },
+          "effects": {
+            "href": "https://horizon-testnet.stellar.org/operations/27162107619315713/effects"
+          },
+          "succeeds": {
+            "href": "https://horizon-testnet.stellar.org/effects?order=desc\u0026cursor=27162107619315713"
+          },
+          "precedes": {
+            "href": "https://horizon-testnet.stellar.org/effects?order=asc\u0026cursor=27162107619315713"
+          }
+        },
+        "id": "27162107619315713",
+        "paging_token": "27162107619315713",
+        "transaction_successful": true,
+        "source_account": "GDRB5VKCQNWQUYSADO5CYRGTVDRIM5L7P2OIPWOMI5UYTCXVQ7A7G4FH",
+        "type": "payment",
+        "type_i": 1,
+        "created_at": "2026-12-19T01:41:50Z",
+        "transaction_hash": "eaccc8f22ec2e31023fab0d639344733835c23477ea7d24ca460900be1b0f3a5",
+        "asset_type": "native",
+        "from": "GDRB5VKCQNWQUYSADO5CYRGTVDRIM5L7P2OIPWOMI5UYTCXVQ7A7G4FH",
+        "to": "GB7N6GRWADNQLU3SOH3YVS2RLB2QJZZCMPWGZQ5RU76YHMK4MCNH7AKR",
+        "amount": "0.3500000"
+      }
+    ]
+  }
+}
