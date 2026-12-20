@@ -2,7 +2,7 @@
  
 [Live demo](https://stellar-agentpay.seggybuddyawan99.chatgpt.site) · [Video](https://stellar-agentpay.seggybuddyawan99.chatgpt.site/Demo.mp4)
 
-The web/ folder contains the public edition. Serve it with python3 -m http.server 8000 -d web. It signs in browser memory with a disposable testnet key. Limits and history reset on reload. The local Node edition below persists history and enforces limits on the server.
+The web/ folder contains the public edition. Serve it with python3 -m http.server 8000 -d web. It uses a disposable testnet key and stores it with budget history in browser localStorage. Clearing site data resets the demo; this is not a production security boundary. The local Node edition below persists history and enforces limits on the server.
 
 A local procurement agent that buys a Stellar ledger report under an operator-defined limit. Built for Stellar Hacks Full Orbit.
 
