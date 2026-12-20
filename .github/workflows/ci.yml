@@ -1,0 +1,74 @@
+name: Stellar AgentPay CI
+on:
+  push:
+    branches: [main, 'fix/**']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Verify vendored browser SDK matches the locked npm package
+        run: cmp web/stellar-sdk.min.js node_modules/@stellar/stellar-sdk/dist/stellar-sdk.min.js
+      - run: npm test
+      - name: Dependency audit report
+        run: |
+          npm audit --json > audit.json || true
+          cat audit.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dependency-audit
+          path: audit.json
+      - name: Enforce security gate
+        run: npm audit --audit-level=high
+      - run: node --check server.js && node --check ledger.js
+      - name: Check inline browser scripts
+        run: |
+          node --input-type=module <<'JS'
+          import fs from 'node:fs'
+          import {execFileSync} from 'node:child_process'
+          for (const file of ['index.html','web/index.html']) {
+            const html = fs.readFileSync(file,'utf8')
+            for (const match of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)) {
+              if (match[1].trim()) execFileSync(process.execPath,['--input-type=module','--check'],{input:match[1],stdio:['pipe','inherit','inherit']})
+            }
+          }
+          JS
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci
+      - run: npm install --no-save --package-lock=false playwright@1.58.2
+      - run: npx playwright install --with-deps chromium
+      - name: Browser smoke test
+        run: |
+          python3 -m http.server 8080 --bind 127.0.0.1 --directory web &
+          trap 'kill $!' EXIT
+          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8080/ >/dev/null && break; sleep 1; done
+          node qa/browser.mjs
+  live-testnet:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: node qa/live.mjs

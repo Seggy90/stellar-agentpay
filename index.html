@@ -12,7 +12,7 @@
 const el=id=>document.getElementById(id),short=s=>s.slice(0,6)+'…'+s.slice(-6),money=n=>(n/100).toFixed(2)+' XLM'
 async function api(path,opts){const d=await(await fetch(path,opts)).json();if(d.error)throw Error(d.error);return d}
 async function refresh(){
- const d=await api('/state'),left=500-d.rows.reduce((a,r)=>a+(r.status==='Blocked'?0:r.price),0)
+ const d=await api('/state'),left=500-d.rows.reduce((a,r)=>a+(['Blocked','Failed'].includes(r.status)?0:r.price),0)
  el('bar').value=left;el('left').textContent=money(left)
  el('account').textContent='Agent    '+short(d.address);el('vendor').textContent='Vendor   '+short(d.vendor);el('balance').textContent='Wallet   '+d.balance+' XLM'
  if(d.rows.length)el('history').innerHTML=d.rows.map(r=>'<article><div class="line"><b>'+r.task.toUpperCase()+' · '+money(r.price)+'</b><b class="'+r.status.toLowerCase()+'">'+r.status+'</b></div><p>Limit '+money(r.cap)+' · '+(r.reason||r.report||'Verify status before retrying')+'</p>'+(r.hash?'<a target="_blank" rel="noopener" href="https://horizon-testnet.stellar.org/transactions/'+r.hash+'">View Stellar receipt ↗ '+short(r.hash)+'</a>':'')+'</article>').join('')

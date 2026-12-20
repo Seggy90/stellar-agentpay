@@ -6,6 +6,19 @@ const vendor=fs.readFileSync('vendor','utf8').trim()
 const rows=fs.existsSync('.history')?JSON.parse(fs.readFileSync('.history')):[]
 function save(){fs.writeFileSync('.next',JSON.stringify(rows));fs.renameSync('.next','.history')}
 let busy=false
+// Unknown outcomes remain reserved; only confirmed ledger results change status.
+async function reconcile(){
+ for(const r of rows.filter(r=>r.status==='Pending'&&/^[a-f0-9]{64}$/.test(r.hash))){
+  try{
+   const tx=await request('https://horizon-testnet.stellar.org/transactions/'+r.hash)
+   if(tx.hash!==r.hash||typeof tx.successful!=='boolean')continue
+   if(!tx.successful){r.status='Failed';r.ledger=tx.ledger;r.report='Ledger confirmed failure; purchase budget released.';save();continue}
+   r.status='Paid';r.ledger=tx.ledger
+   r.report='Payment reconciled; original feed not recovered.'
+   save()
+  }catch{/* A missing transaction or network error is not proof of failure. */}
+ }
+}
 http.createServer(async(req,res)=>{
  res.setHeader('Cache-Control','no-store')
  res.setHeader('Content-Type','application/json')
@@ -16,16 +29,19 @@ http.createServer(async(req,res)=>{
  return res.end(fs.readFileSync(req.url==='/'?'index.html':'logo.svg'))
  }
  if(req.url==='/state'){
- const {address,balance}=await wallet()
+ if(!busy){busy=true;try{await reconcile()}finally{busy=false}}
+   const {address,balance}=await wallet()
  return send({address,balance,vendor,rows})
  }
  if(req.method!=='POST'||req.url!='/run'||req.headers['x-agent']!=='demo'||busy)throw Error('Unavailable or busy')
  busy=true
  try{
+ await reconcile()
+ if(rows.some(r=>r.status==='Pending'))throw Error('Pending payment: verify status before ordering')
  let body=''
  for await(const chunk of req){body+=chunk;if(body.length>512)throw Error('Oversize')}
  const {task,cap,id}=JSON.parse(body)
- if(!/^[a-f0-9]{16}$/.test(id)||rows.some(r=>r.id===id))throw Error('Invalid or repeated order')
+ if(typeof id!=='string'||!/^[a-f0-9]{16}$/.test(id)||rows.some(r=>r.id===id))throw Error('Invalid or repeated order')
  const r={...decide(task,cap,rows),id,status:'Blocked'}
  if(r.reason){rows.unshift(r);save();return send(r)}
  const w=await wallet()
