@@ -8,7 +8,7 @@
 <label for="cap">Purchase limit in XLM · max 1.00</label><input type="number" id="cap" step=".01" value="0.50" min=".01" max="1"><button disabled id="run">Run agent →</button><p id="note" role="status">Connecting to Horizon…</p></section>
 <aside><small>Budget left</small><strong id="left">—</strong><progress id="bar" max="500"></progress><div>5.00 XLM total · fees excluded</div><p id="account"></p><p id="vendor"></p><p id="balance"></p></aside></div>
 <h2>Decision history</h2><div id="history">No orders yet.</div>
-<p><a href="Demo.mp4">Watch demo</a> · Disposable test wallet. Reloading resets this session.</p>
+<p><a href="Demo.mp4">Watch demo</a> · Disposable test wallet. Reloading creates a new disposable wallet and budget; this is not a persistent spending limit.</p>
 <script src="stellar-sdk.min.js"></script><script type="module">
 import {decide} from './policy.js'
 const {Account,Asset,Keypair,Memo,Networks,Operation,TransactionBuilder}=StellarSdk
@@ -36,7 +36,15 @@ export async function pay(w,destination,cents,id,record){
 }
 
 async function api(path,opts){
- if(path==='/state')return {address,balance,vendor,rows}
+ if(path==='/state'){
+  for(const r of rows.filter(r=>r.status==='Pending')){
+   try{const tx=await request(horizon+'/transactions/'+r.hash);if(tx.hash===r.hash&&tx.successful===true){r.status='Paid';r.ledger=tx.ledger;r.report='Payment reconciled; original feed not recovered.'}}catch{}
+  }
+  if(sequence){try{const data=await request(horizon+'/accounts/'+address);balance=data.balances.find(b=>b.asset_type==='native').balance}catch{}}
+  return {address,balance,vendor,rows}
+ }
+ await api('/state')
+ if(rows.some(r=>r.status==='Pending'))throw Error('Pending payment: check again before ordering')
  const {task,cap,id}=JSON.parse(opts.body)
  const r={...decide(task,cap,rows),id,status:'Blocked'}
  if(r.reason){rows.unshift(r);return r}
@@ -52,7 +60,7 @@ async function api(path,opts){
  Object.assign(r,{hash,status:'Pending'});rows.unshift(r)
  })
  r.status='Paid'
- balance=(Number(balance)-r.price/100-0.00001).toFixed(7)
+ // Refresh reads the actual balance, including network fees.
  try{
  const data=await request(horizon+'/ledgers?order=desc&limit='+(task==='archive'?10:1))
  const records=data._embedded.records
@@ -75,7 +83,7 @@ async function start(order){
  }else el('note').textContent='First eligible order funds a test wallet via Friendbot.'
  await refresh()
  }catch(e){el('note').textContent=e.message+' · Check history before retrying.';await refresh().catch(()=>{})}
- finally{el('run').disabled=rows.some(r=>r.status==='Pending')}
+ finally{el('run').disabled=false}
 }
 el('run').onclick=()=>{if(el('cap').reportValidity())start(true)};start(false)
 </script></html>
