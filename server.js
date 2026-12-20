@@ -11,7 +11,8 @@ async function reconcile(){
  for(const r of rows.filter(r=>r.status==='Pending'&&/^[a-f0-9]{64}$/.test(r.hash))){
   try{
    const tx=await request('https://horizon-testnet.stellar.org/transactions/'+r.hash)
-   if(tx.hash!==r.hash||tx.successful!==true)continue
+   if(tx.hash!==r.hash||typeof tx.successful!=='boolean')continue
+   if(!tx.successful){r.status='Failed';r.ledger=tx.ledger;r.report='Ledger confirmed failure; purchase budget released.';save();continue}
    r.status='Paid';r.ledger=tx.ledger
    r.report='Payment reconciled; original feed not recovered.'
    save()
