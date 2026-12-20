@@ -9,3 +9,5 @@ test('rejects invalid orders',()=>{
  for(const cap of [0,101,1.2,'50',null])assert.throws(()=>decide('pulse',cap,[]))
  assert.throws(()=>decide('other',50,[]))
 })
+test('confirmed failed payments release purchase budget',()=>assert.equal(decide('pulse',50,[{price:490,status:'Failed'}]).reason,''))
+test('paid and pending together reserve budget',()=>assert.ok(decide('pulse',50,[{price:250,status:'Paid'},{price:230,status:'Pending'}]).reason))
