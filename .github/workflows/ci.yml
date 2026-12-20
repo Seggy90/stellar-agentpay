@@ -18,6 +18,8 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
+      - name: Verify vendored browser SDK matches the locked npm package
+        run: cmp web/stellar-sdk.min.js node_modules/@stellar/stellar-sdk/dist/stellar-sdk.min.js
       - run: npm test
       - name: Dependency audit report
         run: |

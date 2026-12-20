@@ -32,7 +32,7 @@ export async function pay(w,destination,cents,id,record){
  .addOperation(Operation.payment({destination,asset:Asset.native(),amount:(cents/100).toFixed(2)}))
  .addMemo(Memo.text(id)).setTimeout(120).build()
  tx.sign(w.key)
- const hash=tx.hash().toString('hex')
+ const hash=Array.from(tx.hash(), byte => byte.toString(16).padStart(2, '0')).join('')
  record(hash)
  const result=await request(horizon+'/transactions',{method:'POST',body:new URLSearchParams({tx:tx.toXDR()})})
  if(!result.successful||result.hash!==hash)throw Error('Check transaction status')
