@@ -20,11 +20,15 @@ jobs:
       - run: npm ci
       - run: npm test
       - name: Dependency audit report
-        run: npm audit --json > audit.json || true
+        run: |
+          npm audit --json > audit.json || true
+          cat audit.json
       - uses: actions/upload-artifact@v4
         with:
           name: dependency-audit
           path: audit.json
+      - name: Enforce security gate
+        run: npm audit --audit-level=high
       - run: node --check server.js && node --check ledger.js
       - name: Check inline browser scripts
         run: |
