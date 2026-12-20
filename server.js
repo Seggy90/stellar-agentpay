@@ -36,6 +36,7 @@ http.createServer(async(req,res)=>{
  busy=true
  try{
  await reconcile()
+ if(rows.some(r=>r.status==='Pending'))throw Error('Pending payment: verify status before ordering')
  let body=''
  for await(const chunk of req){body+=chunk;if(body.length>512)throw Error('Oversize')}
  const {task,cap,id}=JSON.parse(body)
